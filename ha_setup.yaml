@@ -1,0 +1,178 @@
+# ============================================================
+#  Home Assistant setup for the e-paper family dashboard
+#  Add the sections below to your configuration.yaml,
+#  or split into separate package files as preferred.
+# ============================================================
+
+# ── 1. Input Text Helpers (14 days of calendar data) ────────────────────────
+#  Create these via UI: Settings → Devices & Services → Helpers → + Create Helper → Text
+#  OR add to configuration.yaml under `input_text:` and restart HA.
+#
+#  Each holds one day's events as a pre-formatted string, e.g.:
+#    "9a Doctor appt • 5p Soccer practice"
+
+input_text:
+  calendar_day_0:
+    name: "Calendar Day 0"
+    max: 255
+  calendar_day_1:
+    name: "Calendar Day 1"
+    max: 255
+  calendar_day_2:
+    name: "Calendar Day 2"
+    max: 255
+  calendar_day_3:
+    name: "Calendar Day 3"
+    max: 255
+  calendar_day_4:
+    name: "Calendar Day 4"
+    max: 255
+  calendar_day_5:
+    name: "Calendar Day 5"
+    max: 255
+  calendar_day_6:
+    name: "Calendar Day 6"
+    max: 255
+  calendar_day_7:
+    name: "Calendar Day 7"
+    max: 255
+  calendar_day_8:
+    name: "Calendar Day 8"
+    max: 255
+  calendar_day_9:
+    name: "Calendar Day 9"
+    max: 255
+  calendar_day_10:
+    name: "Calendar Day 10"
+    max: 255
+  calendar_day_11:
+    name: "Calendar Day 11"
+    max: 255
+  calendar_day_12:
+    name: "Calendar Day 12"
+    max: 255
+  calendar_day_13:
+    name: "Calendar Day 13"
+    max: 255
+
+
+# ── 2. Weather Template Sensors ─────────────────────────────────────────────
+#  Calls weather.get_forecasts once per hour and exposes clean sensors.
+#
+#  IMPORTANT: Verify your Open-Meteo entity ID in HA Developer Tools → States.
+#  Search for "weather." — it's likely "weather.open_meteo" or similar.
+#  Replace "weather.open_meteo" below with your actual entity ID.
+
+template:
+  - trigger:
+      - platform: time_pattern
+        minutes: 2   # matches calendar automation
+      - platform: homeassistant
+        event: start
+    action:
+      - service: weather.get_forecasts
+        data:
+          type: daily
+        target:
+          entity_id: weather.open_meteo   # ← verify this entity ID
+        response_variable: forecast
+    sensor:
+      # Day 1 (tomorrow)
+      - name: "Forecast Day 1 Name"
+        state: >
+          {{ (forecast['weather.open_meteo']['forecast'][0]['datetime'] | as_datetime | as_local).strftime('%a') }}
+      - name: "Forecast Day 1 Condition"
+        state: "{{ forecast['weather.open_meteo']['forecast'][0]['condition'] | title }}"
+      - name: "Forecast Day 1 High"
+        unit_of_measurement: "°F"
+        state: "{{ forecast['weather.open_meteo']['forecast'][0]['temperature'] | round(0) | int }}"
+      - name: "Forecast Day 1 Low"
+        unit_of_measurement: "°F"
+        state: "{{ forecast['weather.open_meteo']['forecast'][0]['templow'] | round(0) | int }}"
+
+      # Day 2
+      - name: "Forecast Day 2 Name"
+        state: >
+          {{ (forecast['weather.open_meteo']['forecast'][1]['datetime'] | as_datetime | as_local).strftime('%a') }}
+      - name: "Forecast Day 2 Condition"
+        state: "{{ forecast['weather.open_meteo']['forecast'][1]['condition'] | title }}"
+      - name: "Forecast Day 2 High"
+        unit_of_measurement: "°F"
+        state: "{{ forecast['weather.open_meteo']['forecast'][1]['temperature'] | round(0) | int }}"
+      - name: "Forecast Day 2 Low"
+        unit_of_measurement: "°F"
+        state: "{{ forecast['weather.open_meteo']['forecast'][1]['templow'] | round(0) | int }}"
+
+      # Day 3
+      - name: "Forecast Day 3 Name"
+        state: >
+          {{ (forecast['weather.open_meteo']['forecast'][2]['datetime'] | as_datetime | as_local).strftime('%a') }}
+      - name: "Forecast Day 3 Condition"
+        state: "{{ forecast['weather.open_meteo']['forecast'][2]['condition'] | title }}"
+      - name: "Forecast Day 3 High"
+        unit_of_measurement: "°F"
+        state: "{{ forecast['weather.open_meteo']['forecast'][2]['temperature'] | round(0) | int }}"
+      - name: "Forecast Day 3 Low"
+        unit_of_measurement: "°F"
+        state: "{{ forecast['weather.open_meteo']['forecast'][2]['templow'] | round(0) | int }}"
+
+
+# ── 3. Automation: Populate Calendar Helpers ─────────────────────────────────
+#  Runs every hour and on HA start. Calls calendar.get_events for each of the
+#  next 14 days and writes formatted event strings to the input_text helpers.
+#
+#  Event format: "9a Doctor appt • 5p Soccer"  (all-day events: no time prefix)
+#  Truncation: input_text max is 255 chars — long event lists will be cut off.
+
+automation:
+  - alias: "E-Paper: Update Calendar Display Data"
+    description: "Populates 14 input_text helpers with daily event summaries"
+    trigger:
+      - platform: time_pattern
+        minutes: 2   # fires at :02 every hour — device wakes at :05, 3min buffer
+      - platform: homeassistant
+        event: start
+    action:
+      - repeat:
+          count: 14
+          sequence:
+            - variables:
+                offset: "{{ repeat.index - 1 }}"
+                day_start: >
+                  {{ (now() + timedelta(days=offset | int)).strftime('%Y-%m-%d') ~ 'T00:00:00' }}
+                day_end: >
+                  {{ (now() + timedelta(days=offset | int)).strftime('%Y-%m-%d') ~ 'T23:59:59' }}
+            - service: calendar.get_events
+              target:
+                entity_id: calendar.mcclaugherty
+              data:
+                start_date_time: "{{ day_start }}"
+                end_date_time: "{{ day_end }}"
+              response_variable: cal_response
+            - service: input_text.set_value
+              target:
+                entity_id: "input_text.calendar_day_{{ offset }}"
+              data:
+                value: >
+                  {% set events = cal_response['calendar.mcclaugherty']['events'] %}
+                  {% if events | length == 0 %}
+                    {{ '' }}
+                  {% else %}
+                    {% set ns = namespace(parts=[]) %}
+                    {% for e in events %}
+                      {% set start_str = e.start %}
+                      {% if 'T' in start_str %}
+                        {% set t = start_str | as_datetime | as_local %}
+                        {% set hr = t.hour %}
+                        {% set mn = t.minute %}
+                        {% set ampm = 'a' if hr < 12 else 'p' %}
+                        {% set hr12 = hr if hr <= 12 else hr - 12 %}
+                        {% set hr12 = 12 if hr12 == 0 else hr12 %}
+                        {% set time_label = hr12 ~ (':' ~ '%02d' | format(mn) if mn != 0 else '') ~ ampm %}
+                        {% set ns.parts = ns.parts + [time_label ~ ' ' ~ e.summary] %}
+                      {% else %}
+                        {% set ns.parts = ns.parts + [e.summary] %}
+                      {% endif %}
+                    {% endfor %}
+                    {{ ns.parts | join(' • ') }}
+                  {% endif %}

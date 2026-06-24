@@ -1,0 +1,408 @@
+# ============================================================
+#  Family Dashboard — ESPHome config
+#  Hardware: TRMNL OG DIY Kit, ESP32-S3, Waveshare 7.5in v2
+#  Display: 800×480, landscape, black/white e-paper
+#
+#  Depends on ha_setup.yaml being applied in Home Assistant first.
+# ============================================================
+
+esphome:
+  name: family-dashboard
+  friendly_name: Family Dashboard
+  on_boot:
+    priority: -100  # runs after everything else is initialized
+    then:
+      - delay: 60s
+      # Fallback: if HA never connected, sleep and try again next cycle
+      - deep_sleep.enter: deep_sleep_control
+
+esp32:
+  board: esp32-s3-devkitc-1
+  framework:
+    type: arduino
+
+logger:
+
+api:
+  encryption:
+    key: "xxx"
+  on_client_connected:
+    - delay: 5s                            # wait for sensor subscriptions to deliver
+    - component.update: epaper_display
+    - delay: 5s                            # wait for e-paper full refresh to complete
+    - deep_sleep.enter: deep_sleep_control
+
+ota:
+  - platform: esphome
+    password: "xxx"
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "Dashboard Fallback"
+    password: "xxx"
+
+captive_portal:
+
+# ── Deep Sleep ────────────────────────────────────────────────────────────────
+# Sleeps 55 min → wakes ~5 min past the hour → HA updated at :02, 3min buffer.
+# E-paper holds its image without power — no display needed while sleeping.
+deep_sleep:
+  id: deep_sleep_control
+  sleep_duration: 55min
+
+# ── Time ─────────────────────────────────────────────────────────────────────
+time:
+  - platform: homeassistant
+    id: ha_time
+    timezone: "America/New_York"
+
+# ── SPI ──────────────────────────────────────────────────────────────────────
+spi:
+  clk_pin: GPIO7
+  mosi_pin: GPIO9
+
+# ── Fonts ─────────────────────────────────────────────────────────────────────
+font:
+  # Header: current date ("Sunday, June 8")
+  - file: "gfonts://Inter@700"
+    id: font_date
+    size: 28
+
+  # Calendar: day label ("TODAY", "Mon 6/9")
+  - file: "gfonts://Inter@700"
+    id: font_day_label
+    size: 15
+
+  # Calendar: event text ("9a Doctor appt • 5p Soccer")
+  - file: "gfonts://Inter@300"
+    id: font_event
+    size: 14
+
+  # Weather: day name + condition label
+  - file: "gfonts://Inter@700"
+    id: font_wx_label
+    size: 13
+
+  # Weather: temperature
+  - file: "gfonts://Inter@700"
+    id: font_wx_temp
+    size: 17
+
+  # Bottom-corner timestamp
+  - file: "gfonts://Inter@300"
+    id: font_timestamp
+    size: 11
+
+  # Alert: giant "!"
+  - file: "gfonts://Inter@700"
+    id: font_alert_icon
+    size: 200
+
+  # Alert: "GARAGE DOOR OPEN"
+  - file: "gfonts://Inter@700"
+    id: font_alert_text
+    size: 52
+
+# ── Weather Icons (PNG files in esphome config folder under icons/) ───────────
+image:
+  - file: "icons/icon_sunny.png"
+    id: icon_sunny
+    resize: 44x44
+    type: BINARY
+  - file: "icons/icon_partlycloudy.png"
+    id: icon_partlycloudy
+    resize: 44x44
+    type: BINARY
+  - file: "icons/icon_cloudy.png"
+    id: icon_cloudy
+    resize: 44x44
+    type: BINARY
+  - file: "icons/icon_rainy.png"
+    id: icon_rainy
+    resize: 44x44
+    type: BINARY
+  - file: "icons/icon_lightning.png"
+    id: icon_lightning
+    resize: 44x44
+    type: BINARY
+  - file: "icons/icon_snowy.png"
+    id: icon_snowy
+    resize: 44x44
+    type: BINARY
+  - file: "icons/icon_fog.png"
+    id: icon_fog
+    resize: 44x44
+    type: BINARY
+  - file: "icons/icon_unknown.png"
+    id: icon_unknown
+    resize: 44x44
+    type: BINARY
+
+# ── Garage Door (mocked — replace entity_id when sensor is configured in HA) ─
+binary_sensor:
+  - platform: homeassistant
+    entity_id: binary_sensor.garage_door
+    id: garage_door
+
+# ── Calendar Day Helpers (14 days from HA input_text) ────────────────────────
+text_sensor:
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_0
+    id: cal_day_0
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_1
+    id: cal_day_1
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_2
+    id: cal_day_2
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_3
+    id: cal_day_3
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_4
+    id: cal_day_4
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_5
+    id: cal_day_5
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_6
+    id: cal_day_6
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_7
+    id: cal_day_7
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_8
+    id: cal_day_8
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_9
+    id: cal_day_9
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_10
+    id: cal_day_10
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_11
+    id: cal_day_11
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_12
+    id: cal_day_12
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_13
+    id: cal_day_13
+
+  # Weather: condition strings (e.g. "Sunny", "Partly Cloudy", "Rainy")
+  - platform: homeassistant
+    entity_id: sensor.forecast_day_1_name
+    id: wx_name_1
+  - platform: homeassistant
+    entity_id: sensor.forecast_day_2_name
+    id: wx_name_2
+  - platform: homeassistant
+    entity_id: sensor.forecast_day_3_name
+    id: wx_name_3
+  - platform: homeassistant
+    entity_id: sensor.forecast_day_1_condition
+    id: wx_cond_1
+  - platform: homeassistant
+    entity_id: sensor.forecast_day_2_condition
+    id: wx_cond_2
+  - platform: homeassistant
+    entity_id: sensor.forecast_day_3_condition
+    id: wx_cond_3
+
+# ── Weather Numeric Sensors (high/low temps) ──────────────────────────────────
+sensor:
+  - platform: homeassistant
+    entity_id: sensor.forecast_day_1_high
+    id: wx_high_1
+  - platform: homeassistant
+    entity_id: sensor.forecast_day_1_low
+    id: wx_low_1
+  - platform: homeassistant
+    entity_id: sensor.forecast_day_2_high
+    id: wx_high_2
+  - platform: homeassistant
+    entity_id: sensor.forecast_day_2_low
+    id: wx_low_2
+  - platform: homeassistant
+    entity_id: sensor.forecast_day_3_high
+    id: wx_high_3
+  - platform: homeassistant
+    entity_id: sensor.forecast_day_3_low
+    id: wx_low_3
+
+# ── Display ───────────────────────────────────────────────────────────────────
+display:
+  - platform: waveshare_epaper
+    id: epaper_display
+    model: 7.50inv2
+    cs_pin: GPIO44
+    dc_pin: GPIO10
+    reset_pin: GPIO38
+    busy_pin:
+      number: GPIO4
+      inverted: true
+    update_interval: never
+    lambda: |-
+      // ── Layout constants ───────────────────────────────────────────────────
+      const int W          = 800;
+      const int H          = 480;
+      const int HEADER_H   = 80;           // header strip height (px)
+      const int CAL_TOP    = HEADER_H + 2; // calendar rows start here
+      const int ROW_H      = (H - CAL_TOP) / 14; // ~28px per day row
+      const int LABEL_W    = 108;          // day label column width
+      const int WX_X       = 390;          // weather block left edge
+      const int WX_COL_W   = (W - WX_X) / 3; // ~136px per weather column
+      const int ICON_SIZE  = 44;           // weather icon px (matches resize:)
+
+      // ── Time check ────────────────────────────────────────────────────────
+      auto now = id(ha_time).now();
+      if (!now.is_valid()) return;
+
+      // ── Garage door alert (8PM+ and door is open) ─────────────────────────
+      bool show_alert = id(garage_door).state && (now.hour >= 20);
+
+      if (show_alert) {
+        it.fill(COLOR_OFF);
+        // Large "!" centered slightly above middle
+        it.print(W / 2, 40, id(font_alert_icon), TextAlign::TOP_CENTER, "!");
+        it.print(W / 2, 360, id(font_alert_text), TextAlign::TOP_CENTER, "GARAGE DOOR OPEN");
+        return;
+      }
+
+      // ── Normal dashboard ───────────────────────────────────────────────────
+      it.fill(COLOR_OFF);
+
+      // ── Header: date (left) ────────────────────────────────────────────────
+      const char* month_names[] = {
+        "", "January","February","March","April","May","June",
+        "July","August","September","October","November","December"
+      };
+      const char* dow_names[] = {
+        "", "Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"
+      };
+      char date_buf[40];
+      snprintf(date_buf, sizeof(date_buf), "%s, %s %d",
+        dow_names[now.day_of_week],
+        month_names[now.month],
+        now.day_of_month
+      );
+      it.print(10, HEADER_H / 2, id(font_date), TextAlign::CENTER_LEFT, date_buf);
+
+      // ── Header: 3-day weather forecast (right) ─────────────────────────────
+      TextSensor* wx_name[] = {id(wx_name_1), id(wx_name_2), id(wx_name_3)};
+      TextSensor* wx_cond[] = {id(wx_cond_1), id(wx_cond_2), id(wx_cond_3)};
+      Sensor*     wx_high[] = {id(wx_high_1), id(wx_high_2), id(wx_high_3)};
+      Sensor*     wx_low[]  = {id(wx_low_1),  id(wx_low_2),  id(wx_low_3)};
+
+      for (int i = 0; i < 3; i++) {
+        int col_x   = WX_X + i * WX_COL_W;
+        int icon_x  = col_x + 10;                       // icon left edge
+        int text_x  = icon_x + ICON_SIZE + 8;           // text left edge
+        int icon_y  = (HEADER_H - ICON_SIZE) / 2;       // icon vertically centered
+        int text_cy = HEADER_H / 2;                     // text block center
+
+        // Vertical divider between weather columns
+        if (i > 0) {
+          it.line(col_x, 8, col_x, HEADER_H - 8, COLOR_ON);
+        }
+
+        // Icon: map condition string to the right image
+        if (wx_cond[i]->has_state()) {
+          std::string c = wx_cond[i]->state;
+          std::transform(c.begin(), c.end(), c.begin(), ::tolower);
+          esphome::image::Image* icon = id(icon_unknown);
+          if      (c == "sunny" || c == "clear-night")            icon = id(icon_sunny);
+          else if (c == "partlycloudy" || c == "partly cloudy")   icon = id(icon_partlycloudy);
+          else if (c == "cloudy")                                  icon = id(icon_cloudy);
+          else if (c.find("lightning") != std::string::npos)      icon = id(icon_lightning);
+          else if (c == "pouring" || c == "rainy")                icon = id(icon_rainy);
+          else if (c.find("snowy") != std::string::npos)          icon = id(icon_snowy);
+          else if (c == "fog")                                     icon = id(icon_fog);
+          it.image(icon_x, icon_y, icon);
+        }
+
+        // Day name bold (Mon / Tue / Wed)
+        if (wx_name[i]->has_state()) {
+          it.print(text_x, text_cy - 22, id(font_wx_label), TextAlign::CENTER_LEFT,
+                   wx_name[i]->state.c_str());
+        }
+
+        // Condition label
+        if (wx_cond[i]->has_state()) {
+          it.print(text_x, text_cy - 6, id(font_wx_label), TextAlign::CENTER_LEFT,
+                   wx_cond[i]->state.c_str());
+        }
+
+        // High / Low temp (larger, at bottom of text block)
+        if (wx_high[i]->has_state() && wx_low[i]->has_state()) {
+          char temp_buf[16];
+          snprintf(temp_buf, sizeof(temp_buf), "%d\xb0 / %d\xb0",
+            (int)wx_high[i]->state,
+            (int)wx_low[i]->state
+          );
+          it.print(text_x, text_cy + 14, id(font_wx_temp), TextAlign::CENTER_LEFT, temp_buf);
+        }
+      }
+
+      // ── Header/calendar divider ────────────────────────────────────────────
+      it.line(0, HEADER_H, W, HEADER_H, COLOR_ON);
+
+      // ── Calendar rows ──────────────────────────────────────────────────────
+      TextSensor* cal[] = {
+        id(cal_day_0),  id(cal_day_1),  id(cal_day_2),  id(cal_day_3),
+        id(cal_day_4),  id(cal_day_5),  id(cal_day_6),  id(cal_day_7),
+        id(cal_day_8),  id(cal_day_9),  id(cal_day_10), id(cal_day_11),
+        id(cal_day_12), id(cal_day_13)
+      };
+
+      const char* dow_short[] = {"", "Sun","Mon","Tue","Wed","Thu","Fri","Sat"};
+
+      for (int d = 0; d < 14; d++) {
+        int row_y    = CAL_TOP + d * ROW_H;
+        int center_y = row_y + ROW_H / 2;
+
+        // Row divider
+        if (d > 0) {
+          it.line(0, row_y, W, row_y, COLOR_ON);
+        }
+
+        // Compute the actual date for this row offset
+        time_t target_t = now.timestamp + (time_t)d * 86400;
+        ESPTime target  = ESPTime::from_epoch_local(target_t);
+
+        // Day label
+        char label[20];
+        if (d == 0) {
+          snprintf(label, sizeof(label), "TODAY");
+        } else if (d == 1) {
+          snprintf(label, sizeof(label), "Tomorrow");
+        } else {
+          snprintf(label, sizeof(label), "%s %d/%d",
+            dow_short[target.day_of_week],
+            target.month,
+            target.day_of_month
+          );
+        }
+        it.print(6, center_y, id(font_day_label), TextAlign::CENTER_LEFT, label);
+
+        // Vertical divider after label column
+        it.line(LABEL_W, row_y, LABEL_W, row_y + ROW_H, COLOR_ON);
+
+        // Event text — show if populated
+        if (cal[d]->has_state() && !cal[d]->state.empty()) {
+          it.print(LABEL_W + 6, center_y, id(font_event), TextAlign::CENTER_LEFT,
+                   cal[d]->state.c_str());
+        }
+      }
+
+      // ── Last-updated timestamp (bottom-left) ──────────────────────────────
+      {
+        int hr12 = now.hour % 12;
+        if (hr12 == 0) hr12 = 12;
+        char ts_buf[12];
+        snprintf(ts_buf, sizeof(ts_buf), "%d:%02d%c", hr12, now.minute,
+                 now.hour < 12 ? 'a' : 'p');
+        it.print(4, H - 1, id(font_timestamp), TextAlign::BASELINE_LEFT, ts_buf);
+      }

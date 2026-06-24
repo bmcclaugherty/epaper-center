@@ -1,0 +1,500 @@
+# ============================================================
+#  Family Dashboard — Modern card-grid layout
+#  Hardware: TRMNL OG DIY Kit, ESP32-S3, Waveshare 7.5in v2
+#  Display: 800×480, landscape, black/white e-paper
+#
+#  Layout: large date header + 3-day weather forecast strip,
+#  then 14 equal-sized day cards in a 2-column × 7-row grid.
+#
+#  Depends on ha_setup.yaml being applied in Home Assistant.
+# ============================================================
+
+esphome:
+  name: family-dashboard
+  friendly_name: Family Dashboard
+  on_boot:
+    priority: -100
+    then:
+      - delay: 60s
+      - deep_sleep.enter: deep_sleep_control
+
+esp32:
+  board: esp32-s3-devkitc-1
+  framework:
+    type: arduino
+
+logger:
+
+api:
+  encryption:
+    key: "xxx"
+  on_client_connected:
+    - delay: 5s
+    - component.update: epaper_display
+    - delay: 5s
+    - deep_sleep.enter: deep_sleep_control
+
+ota:
+  - platform: esphome
+    password: "xxx"
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "Dashboard Fallback"
+    password: "xxx"
+
+captive_portal:
+
+deep_sleep:
+  id: deep_sleep_control
+  sleep_duration: 55min
+
+time:
+  - platform: homeassistant
+    id: ha_time
+    timezone: "America/New_York"
+
+spi:
+  clk_pin: GPIO7
+  mosi_pin: GPIO9
+
+# ── Fonts ─────────────────────────────────────────────────────────────────────
+font:
+  - file: "gfonts://Inter@700"
+    id: font_header_date
+    size: 30
+
+  - file: "gfonts://Inter@700"
+    id: font_card_dow        # "FRI", "SAT" day-of-week label
+    size: 13
+
+  - file: "gfonts://Inter@700"
+    id: font_card_day        # large day-of-month number
+    size: 24
+
+  - file: "gfonts://Inter@400"
+    id: font_card_event      # event text
+    size: 13
+
+  - file: "gfonts://Inter@300"
+    id: font_card_empty      # "No Events" placeholder
+    size: 13
+
+  - file: "gfonts://Inter@700"
+    id: font_wx_label        # weather day + "Forecast" label
+    size: 12
+
+  - file: "gfonts://Inter@700"
+    id: font_wx_temp         # weather high/low
+    size: 16
+
+  - file: "gfonts://Inter@300"
+    id: font_timestamp
+    size: 11
+
+  - file: "gfonts://Inter@700"
+    id: font_alert_icon
+    size: 200
+
+  - file: "gfonts://Inter@700"
+    id: font_alert_text
+    size: 52
+
+# ── Weather Icons ─────────────────────────────────────────────────────────────
+image:
+  - file: "icons/icon_sunny.png"
+    id: icon_sunny
+    resize: 40x40
+    type: BINARY
+  - file: "icons/icon_partlycloudy.png"
+    id: icon_partlycloudy
+    resize: 40x40
+    type: BINARY
+  - file: "icons/icon_cloudy.png"
+    id: icon_cloudy
+    resize: 40x40
+    type: BINARY
+  - file: "icons/icon_rainy.png"
+    id: icon_rainy
+    resize: 40x40
+    type: BINARY
+  - file: "icons/icon_lightning.png"
+    id: icon_lightning
+    resize: 40x40
+    type: BINARY
+  - file: "icons/icon_snowy.png"
+    id: icon_snowy
+    resize: 40x40
+    type: BINARY
+  - file: "icons/icon_fog.png"
+    id: icon_fog
+    resize: 40x40
+    type: BINARY
+  - file: "icons/icon_unknown.png"
+    id: icon_unknown
+    resize: 40x40
+    type: BINARY
+
+# ── Garage Door ───────────────────────────────────────────────────────────────
+binary_sensor:
+  - platform: homeassistant
+    entity_id: binary_sensor.garage_door
+    id: garage_door
+
+# ── Calendar (14 days from HA input_text helpers) ─────────────────────────────
+text_sensor:
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_0
+    id: cal_day_0
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_1
+    id: cal_day_1
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_2
+    id: cal_day_2
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_3
+    id: cal_day_3
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_4
+    id: cal_day_4
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_5
+    id: cal_day_5
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_6
+    id: cal_day_6
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_7
+    id: cal_day_7
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_8
+    id: cal_day_8
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_9
+    id: cal_day_9
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_10
+    id: cal_day_10
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_11
+    id: cal_day_11
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_12
+    id: cal_day_12
+  - platform: homeassistant
+    entity_id: input_text.calendar_day_13
+    id: cal_day_13
+
+  # Weather conditions — reuses the 3 existing HA sensors, relabelled in lambda
+  - platform: homeassistant
+    entity_id: sensor.forecast_day_1_condition
+    id: wx_cond_0
+  - platform: homeassistant
+    entity_id: sensor.forecast_day_2_condition
+    id: wx_cond_1
+  - platform: homeassistant
+    entity_id: sensor.forecast_day_3_condition
+    id: wx_cond_2
+
+# ── Weather Temps ─────────────────────────────────────────────────────────────
+sensor:
+  - platform: homeassistant
+    entity_id: sensor.forecast_day_1_high
+    id: wx_high_0
+  - platform: homeassistant
+    entity_id: sensor.forecast_day_1_low
+    id: wx_low_0
+  - platform: homeassistant
+    entity_id: sensor.forecast_day_2_high
+    id: wx_high_1
+  - platform: homeassistant
+    entity_id: sensor.forecast_day_2_low
+    id: wx_low_1
+  - platform: homeassistant
+    entity_id: sensor.forecast_day_3_high
+    id: wx_high_2
+  - platform: homeassistant
+    entity_id: sensor.forecast_day_3_low
+    id: wx_low_2
+
+# ── Display ───────────────────────────────────────────────────────────────────
+display:
+  - platform: waveshare_epaper
+    id: epaper_display
+    model: 7.50inv2
+    cs_pin: GPIO44
+    dc_pin: GPIO10
+    reset_pin: GPIO38
+    busy_pin:
+      number: GPIO4
+      inverted: true
+    update_interval: never
+    lambda: |-
+      // ── Layout constants ───────────────────────────────────────────────────
+      //
+      //  Header (0–82):    date left, 3-day weather right
+      //  Today card (88–155): full-width featured card, inverted date section
+      //  Grid (160–474):   2 columns × 6 rows, left col = d1–6, right = d7–12
+      //
+      const int W            = 800;
+      const int H            = 480;
+      const int HEADER_H     = 82;
+      const int MARGIN       = 5;
+      const int COL_GAP      = 4;
+      const int ROW_GAP      = 4;
+
+      // Today card
+      const int TODAY_TOP    = HEADER_H + 6;   // 88
+      const int TODAY_H      = 68;
+      const int TODAY_DATE_W = 72;             // wider inverted section
+
+      // Regular card grid — 6 rows below today card
+      const int GRID_TOP     = TODAY_TOP + TODAY_H + ROW_GAP;  // 160
+      const int CARD_W       = (W - 2*MARGIN - COL_GAP) / 2;  // 393
+      const int CARD_H       = (H - GRID_TOP - MARGIN - 5*ROW_GAP) / 6; // ~49
+      const int DATE_W       = 58;
+      const int CORNER_R     = 5;
+
+      // ── Weather strip constants ────────────────────────────────────────────
+      const int WX_X      = 392;               // weather block starts here
+      const int WX_COL_W  = (W - WX_X) / 3;   // ~136px per column
+      const int ICON_SIZE = 40;
+
+      // ── Time check ────────────────────────────────────────────────────────
+      auto now = id(ha_time).now();
+      if (!now.is_valid()) return;
+
+      // ── Garage door alert ─────────────────────────────────────────────────
+      if (id(garage_door).state && now.hour >= 20) {
+        it.fill(COLOR_OFF);
+        it.print(W / 2, 40,  id(font_alert_icon), TextAlign::TOP_CENTER, "!");
+        it.print(W / 2, 360, id(font_alert_text), TextAlign::TOP_CENTER, "GARAGE DOOR OPEN");
+        return;
+      }
+
+      it.fill(COLOR_OFF);
+
+      // ── Header: date ──────────────────────────────────────────────────────
+      const char* month_names[] = {
+        "", "January","February","March","April","May","June",
+        "July","August","September","October","November","December"
+      };
+      const char* dow_full[] = {
+        "", "Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"
+      };
+      const char* dow_short[] = {
+        "", "Sun","Mon","Tue","Wed","Thu","Fri","Sat"
+      };
+      char date_buf[40];
+      snprintf(date_buf, sizeof(date_buf), "%s, %s %d",
+        dow_full[now.day_of_week], month_names[now.month], now.day_of_month);
+      it.print(12, HEADER_H / 2, id(font_header_date), TextAlign::CENTER_LEFT, date_buf);
+
+      // ── Header: weather forecast ──────────────────────────────────────────
+      // Columns: Today's / Tomorrow's / [Day]'s — each with icon, label, temp
+      TextSensor* wx_cond[] = {id(wx_cond_0), id(wx_cond_1), id(wx_cond_2)};
+      Sensor*     wx_high[] = {id(wx_high_0), id(wx_high_1), id(wx_high_2)};
+      Sensor*     wx_low[]  = {id(wx_low_0),  id(wx_low_1),  id(wx_low_2)};
+
+      for (int i = 0; i < 3; i++) {
+        int col_x  = WX_X + i * WX_COL_W;
+        int icon_x = col_x + 8;
+        int text_x = icon_x + ICON_SIZE + 6;
+        int icon_y = (HEADER_H - ICON_SIZE) / 2;
+        int tc     = HEADER_H / 2;
+
+        if (i > 0)
+          it.line(col_x, 10, col_x, HEADER_H - 10, COLOR_ON);
+
+        // Icon
+        if (wx_cond[i]->has_state()) {
+          std::string c = wx_cond[i]->state;
+          std::transform(c.begin(), c.end(), c.begin(), ::tolower);
+          esphome::image::Image* icon = id(icon_unknown);
+          if      (c == "sunny" || c == "clear-night")           icon = id(icon_sunny);
+          else if (c == "partlycloudy" || c == "partly cloudy")  icon = id(icon_partlycloudy);
+          else if (c == "cloudy")                                 icon = id(icon_cloudy);
+          else if (c.find("lightning") != std::string::npos)     icon = id(icon_lightning);
+          else if (c == "pouring" || c == "rainy")               icon = id(icon_rainy);
+          else if (c.find("snowy") != std::string::npos)         icon = id(icon_snowy);
+          else if (c == "fog")                                    icon = id(icon_fog);
+          it.image(icon_x, icon_y, icon);
+        }
+
+        // Day label: "Today's" / "Tomorrow's" / "[Day]'s"
+        char day_label[16];
+        if (i == 0) {
+          snprintf(day_label, sizeof(day_label), "Today's");
+        } else if (i == 1) {
+          snprintf(day_label, sizeof(day_label), "Tomorrow's");
+        } else {
+          time_t t3 = now.timestamp + 3 * 86400;
+          ESPTime d3 = ESPTime::from_epoch_local(t3);
+          snprintf(day_label, sizeof(day_label), "%s's", dow_short[d3.day_of_week]);
+        }
+        it.print(text_x, tc - 22, id(font_wx_label), TextAlign::CENTER_LEFT, day_label);
+        it.print(text_x, tc -  8, id(font_wx_label), TextAlign::CENTER_LEFT, "Forecast");
+
+        // Temp
+        if (wx_high[i]->has_state() && wx_low[i]->has_state()) {
+          char temp_buf[16];
+          snprintf(temp_buf, sizeof(temp_buf), "%d\xb0 | %d\xb0",
+            (int)wx_high[i]->state, (int)wx_low[i]->state);
+          it.print(text_x, tc + 10, id(font_wx_temp), TextAlign::CENTER_LEFT, temp_buf);
+        }
+      }
+
+      // ── Header / calendar divider ─────────────────────────────────────────
+      it.line(0, HEADER_H, W, HEADER_H, COLOR_ON);
+
+      // ── Shared: bullet separator and sensor array ─────────────────────────
+      TextSensor* cal[] = {
+        id(cal_day_0),  id(cal_day_1),  id(cal_day_2),  id(cal_day_3),
+        id(cal_day_4),  id(cal_day_5),  id(cal_day_6),  id(cal_day_7),
+        id(cal_day_8),  id(cal_day_9),  id(cal_day_10), id(cal_day_11),
+        id(cal_day_12), id(cal_day_13)
+      };
+      const std::string SEP = " \xe2\x80\xa2 ";
+
+      // Helper: split text on SEP and print up to max_lines lines, vertically
+      // centered within a box (ev_x, box_top, box_h). Returns lines printed.
+      auto draw_events = [&](int ev_x, int box_top, int box_h,
+                              const std::string &txt, int max_lines,
+                              int line_h) {
+        int total = 1;
+        {
+          size_t p = 0;
+          while ((p = txt.find(SEP, p)) != std::string::npos && total < max_lines) {
+            total++;
+            p += SEP.size();
+          }
+        }
+        int text_y = box_top + (box_h - total * line_h) / 2;
+        int line = 0;
+        size_t s = 0, f;
+        while (line < max_lines) {
+          f = txt.find(SEP, s);
+          std::string seg = (f != std::string::npos)
+            ? txt.substr(s, f - s) : txt.substr(s);
+          it.print(ev_x, text_y + line * line_h, id(font_card_event),
+                   TextAlign::TOP_LEFT, ("\xe2\x80\xa2 " + seg).c_str());
+          line++;
+          if (f == std::string::npos) break;
+          s = f + SEP.size();
+        }
+      };
+
+      // ── TODAY: full-width featured card ───────────────────────────────────
+      {
+        int cx = MARGIN;
+        int cy = TODAY_TOP;
+        int cw = W - 2 * MARGIN;
+        int ch = TODAY_H;
+        int r  = CORNER_R;
+
+        // Card border (double-drawn for weight)
+        for (int t = 0; t < 2; t++) {
+          it.line(cx+r,    cy+t,   cx+cw-r, cy+t   );
+          it.line(cx+r,    cy+ch-t, cx+cw-r, cy+ch-t);
+          it.line(cx+t,    cy+r,   cx+t,    cy+ch-r);
+          it.line(cx+cw-t, cy+r,   cx+cw-t, cy+ch-r);
+          it.line(cx+t,    cy+r,   cx+r,    cy+t   );
+          it.line(cx+cw-r, cy+t,   cx+cw-t, cy+r   );
+          it.line(cx+t,    cy+ch-r, cx+r,   cy+ch-t);
+          it.line(cx+cw-r, cy+ch-t, cx+cw-t, cy+ch-r);
+        }
+
+        // Black-filled date section
+        it.filled_rectangle(cx + 1, cy + 1, TODAY_DATE_W - 1, ch - 1, COLOR_ON);
+
+        // White text in date section: DOW + large day number
+        int dcx = cx + TODAY_DATE_W / 2;
+        char today_dow[4];
+        snprintf(today_dow, sizeof(today_dow), "%s", dow_short[now.day_of_week]);
+        char today_num[4];
+        snprintf(today_num, sizeof(today_num), "%d", now.day_of_month);
+
+        it.print(dcx, cy + 10, id(font_card_dow), COLOR_OFF,
+                 TextAlign::TOP_CENTER, "TODAY");
+        it.print(dcx, cy + 24, id(font_card_dow), COLOR_OFF,
+                 TextAlign::TOP_CENTER, today_dow);
+        it.print(dcx, cy + 38, id(font_card_day), COLOR_OFF,
+                 TextAlign::TOP_CENTER, today_num);
+
+        // Vertical divider
+        it.line(cx + TODAY_DATE_W, cy + 4, cx + TODAY_DATE_W, cy + ch - 4, COLOR_ON);
+
+        // Events (up to 4 lines, 15px spacing for a bit more breathing room)
+        int ev_x = cx + TODAY_DATE_W + 10;
+        bool has = cal[0]->has_state() && !cal[0]->state.empty();
+        if (!has) {
+          it.print(ev_x, cy + ch / 2, id(font_card_empty),
+                   TextAlign::CENTER_LEFT, "Nothing scheduled today");
+        } else {
+          draw_events(ev_x, cy, ch, cal[0]->state, 4, 15);
+        }
+      }
+
+      // ── Section divider between today and the grid ────────────────────────
+      it.line(0, TODAY_TOP + TODAY_H + 2, W, TODAY_TOP + TODAY_H + 2, COLOR_ON);
+
+      // ── Regular card grid: left col d=1..6, right col d=7..12 ─────────────
+      // Left  column: d offset 1, rows 0-5
+      // Right column: d offset 7, rows 0-5
+      for (int col = 0; col < 2; col++) {
+        int d_start = (col == 0) ? 1 : 7;
+        for (int row = 0; row < 6; row++) {
+          int d     = d_start + row;
+          int crd_x = MARGIN + col * (CARD_W + COL_GAP);
+          int crd_y = GRID_TOP + MARGIN + row * (CARD_H + ROW_GAP);
+          int r     = CORNER_R;
+
+          // Card border
+          it.line(crd_x + r,        crd_y,            crd_x + CARD_W - r, crd_y           );
+          it.line(crd_x + r,        crd_y + CARD_H,   crd_x + CARD_W - r, crd_y + CARD_H  );
+          it.line(crd_x,            crd_y + r,         crd_x,              crd_y + CARD_H-r);
+          it.line(crd_x + CARD_W,   crd_y + r,         crd_x + CARD_W,     crd_y + CARD_H-r);
+          it.line(crd_x,            crd_y + r,         crd_x + r,          crd_y           );
+          it.line(crd_x + CARD_W-r, crd_y,             crd_x + CARD_W,     crd_y + r       );
+          it.line(crd_x,            crd_y + CARD_H-r,  crd_x + r,          crd_y + CARD_H  );
+          it.line(crd_x + CARD_W-r, crd_y + CARD_H,    crd_x + CARD_W,     crd_y + CARD_H-r);
+
+          // Date
+          time_t  tgt_t  = now.timestamp + (time_t)d * 86400;
+          ESPTime target = ESPTime::from_epoch_local(tgt_t);
+          int     dcx    = crd_x + DATE_W / 2;
+
+          it.print(dcx, crd_y + 9,  id(font_card_dow),
+                   TextAlign::TOP_CENTER, dow_short[target.day_of_week]);
+          char day_num[4];
+          snprintf(day_num, sizeof(day_num), "%d", target.day_of_month);
+          it.print(dcx, crd_y + 22, id(font_card_day),
+                   TextAlign::TOP_CENTER, day_num);
+
+          // Divider
+          it.line(crd_x + DATE_W, crd_y + 4, crd_x + DATE_W, crd_y + CARD_H - 4, COLOR_ON);
+
+          // Events
+          int ev_x = crd_x + DATE_W + 8;
+          bool has = cal[d]->has_state() && !cal[d]->state.empty();
+          if (!has) {
+            it.print(ev_x, crd_y + CARD_H / 2, id(font_card_empty),
+                     TextAlign::CENTER_LEFT, "No Events");
+          } else {
+            draw_events(ev_x, crd_y, CARD_H, cal[d]->state, 3, 16);
+          }
+        }
+      }
+
+      // ── Timestamp ─────────────────────────────────────────────────────────
+      {
+        int hr12 = now.hour % 12;
+        if (hr12 == 0) hr12 = 12;
+        char ts[12];
+        snprintf(ts, sizeof(ts), "%d:%02d%c", hr12, now.minute,
+                 now.hour < 12 ? 'a' : 'p');
+        it.print(4, H - 1, id(font_timestamp), TextAlign::BASELINE_LEFT, ts);
+      }
